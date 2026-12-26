@@ -8,3 +8,6 @@ captures/
 *.apk
 *.aab
 aegis-task-queue.jsonl
+
+# Committed on purpose: public test-only debug signing key (never Play/release).
+!app/debug.keystore

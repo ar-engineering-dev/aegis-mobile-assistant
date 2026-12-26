@@ -3,6 +3,19 @@ plugins {
     id("org.jetbrains.kotlin.android")
     jacoco
 }
+// Stable update-over-install for test builds. Root cause of the
+// 2026-12-27 "Application not installed" failure: every CI runner
+// generated a fresh default debug key, so Android rejected the new
+// APK as signed by a different key, and versionCode was stuck at 1.
+// Debug builds therefore use the committed TEST-ONLY keystore below
+// (public password, like the stock Android debug key) and a
+// monotonically increasing versionCode. Never sign a Play/release
+// build with it: release uses Play App Signing / a private key kept
+// outside the repo. See README "Updating" and docs/google-play.md.
+val aegisVersionCode: Int =
+    (System.getenv("AEGIS_VERSION_CODE") ?: System.getenv("GITHUB_RUN_NUMBER"))
+        ?.toIntOrNull()?.takeIf { it > 1 } ?: 2
+
 android {
     namespace = "com.arengineering.aegis"
     compileSdk = 35
@@ -10,18 +23,30 @@ android {
         applicationId = "com.arengineering.aegis"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = aegisVersionCode
+        versionName = "0.1.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Vosk ships native libs per ABI; Pixel (arm64) + CI emulator
         // (x86_64) only, so the APK does not carry dead ABIs.
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
+    signingConfigs {
+        getByName("debug") {
+            // Committed on purpose, test builds only (see header).
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
     buildTypes {
         debug {
+            signingConfig = signingConfigs.getByName("debug")
             // JaCoCo coverage for unit + Robolectric tests (CI gate).
             enableUnitTestCoverage = true
         }
+        // No signingConfig here on purpose: release/Play signing
+        // must never fall back to the committed debug key.
         release { isMinifyEnabled = true; isShrinkResources = true }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
