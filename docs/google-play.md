@@ -34,6 +34,10 @@ Checked 2026-12-26. Current build is sideload/testing; do not break it for Play 
 ## Future-proof now
 - Keep permissions minimal and optional paths working without overlay.
 - Log no transcripts; keep debug off by default.
-- Keep applicationId/signing stable for update-over-install.
+- Keep applicationId stable for update-over-install. Test/debug
+  builds use the committed public `app/debug.keystore` so sideloaded
+  APKs update in place; that key must never sign a Play/release
+  build — use Play App Signing + a private upload key outside the
+  repo, and a release versionCode sequence of its own.
 - Prepare demo video script: user starts listening, wake command,
   avatar/bubble, stop from notification.

@@ -146,11 +146,21 @@ model licence unverified).
 
 ## Updating
 
-`applicationId` is stable (`com.arengineering.aegis`) and builds must
-keep the same signing key: a new APK then installs **over** the
-previous one, preserving data and granted permissions — no uninstall
-or re-setup needed. (Changing applicationId or signing key would
-force a fresh install; do not do either casually.)
+`applicationId` is stable (`com.arengineering.aegis`). Debug/test
+APKs are all signed with the committed test-only keystore
+`app/debug.keystore` (public `android` password, like the stock
+Android debug key) and `versionCode` comes from
+`AEGIS_VERSION_CODE`, else the CI `GITHUB_RUN_NUMBER`, else `2`;
+`versionName` is `0.1.1`. A new test APK therefore installs **over**
+the previous one, preserving data and granted permissions — no
+uninstall or re-setup. For a local build after a CI build, set
+`AEGIS_VERSION_CODE` higher than the installed one (Android blocks
+downgrades). One last manual uninstall may be needed when moving
+from a pre-2026-12-27 APK, which was signed with a per-runner key.
+
+**Never use `app/debug.keystore` for Google Play or any release.**
+It is public by design; Play builds use Play App Signing with a
+private upload key kept outside this repo (docs/google-play.md).
 
 ## Status
 
