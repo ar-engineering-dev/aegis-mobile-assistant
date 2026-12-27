@@ -38,8 +38,8 @@ class OverlayWindowPolicyTest {
     }
 
     @Test fun windowIsExactlyAvatarSizedNeverFullScreen() {
-        assertEquals(96, OverlayWindowPolicy.sizePx(1f))
-        assertEquals(288, OverlayWindowPolicy.sizePx(3f))
+        assertEquals(120, OverlayWindowPolicy.sizePx(1f))
+        assertEquals(360, OverlayWindowPolicy.sizePx(3f))
         assertTrue(OverlayWindowPolicy.sizePx(0f) >= 1)
         // Outside touches pass through; avatar itself stays touchable.
         assertTrue(OverlayWindowPolicy.passOutsideTouches)
