@@ -61,7 +61,9 @@ class EnergyVad {
             consecutiveSpeech++
             consecutiveSilence = 0
         } else {
-            consecutiveSpeech = 0
+            // Tolerate one 100 ms gap (syllable pause / fixture frame
+            // boundary) instead of resetting speech detection.
+            if (consecutiveSilence >= 1) consecutiveSpeech = 0
             consecutiveSilence++
         }
         return consecutiveSpeech >= REQUIRED_SPEECH_FRAMES
@@ -154,9 +156,12 @@ class DutyCycleVad(
     }
 
     companion object {
-        const val PROBE_FRAMES = 8 // 800 ms mic-on probe
-        const val SLEEP_MS = 700L // mic closed between probes
-        const val MAX_PROBES = 14 // ~21 s, then burst ends as a miss
+        const val PROBE_FRAMES = 5 // 500 ms mic-on probe
+        const val SLEEP_MS = 2_500L // mic closed between probes (<=17% duty)
+        const val MAX_PROBES = 8 // ~24 s, then burst ends as a miss
+        /** Mic-on share while probing ambient noise; CI-capped. */
+        val probeDutyPercent: Int get() =
+            (PROBE_FRAMES * 100) / (PROBE_FRAMES + (SLEEP_MS / 100).toInt())
         const val MAX_SPEECH_MS = 8_000L
     }
 }

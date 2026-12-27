@@ -171,3 +171,32 @@ microphone, no owner voice. Real Vosk quality/battery on the Pixel
 is a device check via the debug log (`engine=vosk-offline`).
 Sherpa-ONNX KWS is a documented seam, not a shipped engine
 (docs/offline-speech.md).
+
+## Stability gate (2026-12-27, no manual testing)
+
+Owner regressions: layout blocked, mic constantly active. Root causes
+fixed: bubble was posted on IDLE with no auto-hide and its expanded
+`AvatarActivity` was full-screen with no timeout; platform
+SpeechRecognizer fallback looped without VAD (10 s window + restart);
+VAD probe duty was >50% and miss pause capped at 5 s.
+
+Now: bubble posts only LISTENING/THINKING/SPEAKING, AvatarActivity
+auto-finishes at 20 s, burst-loop requires the gated offline engine
+(platform STT is listen-once only), probe 500 ms / sleep 2.5 s
+(<=17% duty), miss circuit breaker 2 s -> 30 s, error-11 retry once
+after 3 s. Emulator lane asserts overlay <25% of screen, touch
+outside it reaches the app, avatar hides leaving no window, and CI
+fails if no screenshots are produced.
+
+## Synthetic Spanish voice pipeline
+
+No user recording. `scripts/generate_voice_fixtures.py` generates
+standard-Spanish fixtures in `app/src/test/resources/voice-fixtures/`
+(espeak-ng `-v es` TTS when available; deterministic formant fallback
+otherwise, documented in the script — fallback claims VAD timing only,
+not intelligible speech). Pipeline: WAV -> `WavFrames` 100 ms PCM
+frames -> `DutyCycleVad` -> recogniser seam with the manifest sidecar
+transcript (emulator has no Spanish STT model) -> WakeGate ->
+CommandParser. `StabilityRegressionTest` asserts wake fixtures start
+the recogniser exactly once and parse REMEMBER/REMIND, while silence,
+white noise and ambient speech never activate/store.

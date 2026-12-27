@@ -47,6 +47,13 @@ object AvatarSurfacePolicy {
         bubblesAllowed -> Surface.BUBBLE
         else -> Surface.NOTIFICATION
     }
-    /** Bubble/notification avatar only while the face is visible. */
-    fun shouldPost(mode: AvatarMode): Boolean = mode != AvatarMode.HIDDEN
+    /**
+     * Bubble/notification avatar ONLY while actively listening/
+     * thinking/speaking. IDLE/HIDDEN must post nothing: posting on
+     * IDLE left a permanent bubble whose expanded AvatarActivity
+     * blocked the whole layout (owner report 2026-12-27).
+     */
+    fun shouldPost(mode: AvatarMode): Boolean =
+        mode == AvatarMode.LISTENING || mode == AvatarMode.THINKING ||
+            mode == AvatarMode.SPEAKING
 }

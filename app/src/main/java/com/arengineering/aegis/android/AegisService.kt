@@ -207,6 +207,7 @@ class AegisService : Service() {
         runCatching { recognizer?.destroy() }
         recognizer = null
         runCatching { overlay?.destroy() }
+        runCatching { BubbleAvatar.hide(this) }
         runCatching { speaker?.shutdown() }
         super.onDestroy()
     }
@@ -328,6 +329,19 @@ class AegisService : Service() {
                 }
                 return
             }
+        }
+        if (burstLoop) {
+            // Platform recogniser has no VAD duty cycle: looping it
+            // held the mic open ~continuously (10 s minimum window +
+            // restart). Burst-loop requires the offline gated engine;
+            // platform STT stays listen-once only. Stop cleanly
+            // instead of storming restarts without a model.
+            log("E", "stt", "burst-loop needs offline model, stopping")
+            session.onError(generation)
+            BubbleAvatar.hide(this)
+            overlay?.hide()
+            stopSelf()
+            return
         }
         runCatching {
             val created = SpeechRecognizer.createSpeechRecognizer(this)
@@ -635,8 +649,13 @@ class AegisService : Service() {
                 }
                 else -> {
                     overlay?.hide()
-                    if (mode == AvatarMode.HIDDEN) BubbleAvatar.hide(this)
-                    else BubbleAvatar.show(this, mode)
+                    // IDLE/HIDDEN post nothing (shouldPost): a bubble
+                    // left up after speaking blocked the layout.
+                    if (AvatarSurfacePolicy.shouldPost(mode)) {
+                        BubbleAvatar.show(this, mode)
+                    } else {
+                        BubbleAvatar.hide(this)
+                    }
                 }
             }
         }

@@ -137,8 +137,9 @@ class WakeGateTest {
             WakeDecision.ACCEPT,
             gate.decide("aegis, recuerda recuerda comprar pilas", 0L),
         )
-        val micReopensAt = VoiceSession.estimatedSpeechMs("Guardado.") +
-            BurstPolicy.pauseAfterMisses(0)
+        // Historical 1 s pause that triggered the regression; the
+        // service deferral logic is what is under test here.
+        val micReopensAt = VoiceSession.estimatedSpeechMs("Guardado.") + 1_000L
         assertTrue(
             "scenario must reopen inside cooldown: $micReopensAt",
             micReopensAt < WakeGate.COOLDOWN_MS,

@@ -50,8 +50,8 @@ object ServiceGuard {
      * is not quick-retryable or the limit is exhausted (normal backoff
      * then applies via [extraPauseMs] + BurstPolicy).
      */
-    const val QUICK_RETRY_LIMIT = 3
-    const val QUICK_RETRY_DELAY_MS = 800L
+    const val QUICK_RETRY_LIMIT = 1
+    const val QUICK_RETRY_DELAY_MS = 3_000L
 
     fun quickRetryDelayMs(error: Int, consecutiveSameError: Int): Long? =
         if (error == ERROR_SERVER_DISCONNECTED &&
