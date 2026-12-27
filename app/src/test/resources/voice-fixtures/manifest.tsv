@@ -1,0 +1,5 @@
+wake_remember	formant-fallback	Aegis, recuerda comprar pilas
+wake_remind	formant-fallback	Aegis, recuerdame en diez minutos llamar a casa
+ambient_speech	formant-fallback	apunta que falta leche en la cocina
+silence	silence	
+noise	white-noise	

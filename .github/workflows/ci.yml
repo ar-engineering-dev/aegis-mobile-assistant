@@ -68,8 +68,13 @@ jobs:
             gradle connectedDebugAndroidTest --stacktrace -Pandroid.testInstrumentationRunnerArguments.class=com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
             gradle connectedDebugAndroidTest --stacktrace -Pandroid.testInstrumentationRunnerArguments.notClass=com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
             mkdir -p aegis-screenshots
-            adb pull /sdcard/Android/data/com.arengineering.aegis/files/aegis-screenshots/. aegis-screenshots/ || true
-            ls -la aegis-screenshots/ || true
+            adb install -r app/build/outputs/apk/debug/app-debug.apk || adb install -r 
+            adb shell monkey -p com.arengineering.aegis -c android.intent.category.LAUNCHER 1 || true
+            sleep 5
+            adb exec-out screencap -p > aegis-screenshots/main.png
+            adb pull /sdcard/aegis-screenshots/. aegis-screenshots/ || true
+            ls -la aegis-screenshots/
+            test -n "$(ls aegis-screenshots/*.png 2>/dev/null)"
       - name: Upload emulator screenshots
         if: always()
         uses: actions/upload-artifact@v4

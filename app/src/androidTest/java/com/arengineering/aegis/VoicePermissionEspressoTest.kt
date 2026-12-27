@@ -114,16 +114,15 @@ private fun robustClick(
 ) {
     val pkg = ApplicationProvider.getApplicationContext<Context>().packageName
     var lastError: Throwable? = null
-    repeat(3) {
+    repeat(5) {
         // A leftover dialog from a previous tap owns focus; clear it.
         dismissPermissionDialogs(waitMs = 1_500)
         waitForWindowFocus(scenario)
         try {
             onView(withId(viewId)).perform(scrollTo(), click())
             return
-        } catch (e: NoMatchingViewException) {
+        } catch (e: RuntimeException) {
             lastError = e
-        } catch (e: PerformException) {
             lastError = e
         }
         // The Espresso click may still have landed and raised the
@@ -143,16 +142,15 @@ private fun robustClick(
 /** Title visibility with the same focus/dialog tolerance as clicks. */
 private fun assertTitleDisplayed(scenario: ActivityScenario<MainActivity>) {
     var lastError: Throwable? = null
-    repeat(3) {
+    repeat(5) {
         dismissPermissionDialogs(waitMs = 1_500)
         waitForWindowFocus(scenario)
         try {
             onView(withId(R.id.aegis_title)).perform(scrollTo())
                 .check(matches(isDisplayed()))
             return
-        } catch (e: NoMatchingViewException) {
+        } catch (e: RuntimeException) {
             lastError = e
-        } catch (e: PerformException) {
             lastError = e
         } catch (e: AssertionError) {
             lastError = e

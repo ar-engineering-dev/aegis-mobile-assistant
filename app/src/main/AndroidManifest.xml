@@ -19,7 +19,8 @@
             </intent-filter>
         </activity>
         <activity android:name=".android.AvatarActivity" android:exported="true"
-            android:resizeableActivity="true" android:documentLaunchMode="always"
+            android:resizeableActivity="true" android:launchMode="singleInstance"
+            android:autoRemoveFromRecents="true" android:taskAffinity=""
             android:excludeFromRecents="true" />
         <receiver android:name=".android.ReminderReceiver" android:exported="false" />
         <receiver android:name=".android.BootReceiver" android:exported="true">
