@@ -325,7 +325,7 @@ class GatedVoskSpeechInput(
     ) {
         val gate = DutyCycleVad()
         val preRoll = ArrayDeque<ByteArray>()
-        var rec: AudioRecord? = openRecorder() ?: run { deliverError(onError); return }
+        var rec: AudioRecord = openRecorder() ?: run { deliverError(onError); return }
         recorder = rec
         val buffer = ByteArray(AudioConfig.FRAME_BYTES)
         while (running && !delivered) {
