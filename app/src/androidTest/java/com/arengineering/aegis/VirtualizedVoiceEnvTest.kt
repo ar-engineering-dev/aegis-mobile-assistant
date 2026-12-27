@@ -207,7 +207,7 @@ class VirtualizedVoiceEnvTest {
     private fun screenshot(name: String) {
         runCatching {
             val dir = File("/sdcard/aegis-screenshots")
-            dir.mkdirs()
+            shell("mkdir -p /sdcard/aegis-screenshots")
             device.takeScreenshot(File(dir, "$name.png"))
         }
     }
