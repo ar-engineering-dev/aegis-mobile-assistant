@@ -1,19 +1,69 @@
 name: CI
 on: [push, pull_request]
+permissions:
+  contents: read
+# Cheaper/faster: superseded runs on the same ref are cancelled.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
 jobs:
-  build:
+  changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+      android: ${{ steps.filter.outputs.android }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            code:
+              - 'app/**'
+              - '*.gradle.kts'
+              - 'gradle/**'
+              - 'gradle.properties'
+              - '.github/workflows/ci.yml'
+            android:
+              - 'app/src/main/**'
+              - 'app/src/androidTest/**'
+              - 'app/build.gradle.kts'
+              - '.github/workflows/ci.yml'
+  # Robolectric-first: unit + Android-framework-on-JVM tests and the APK
+  # in ONE Gradle invocation. Docs-only changes skip this entirely.
+  build:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
+        with: {distribution: temurin, java-version: "17"}
+      # Gradle user-home cache (dependencies + build cache). Only main
+      # writes it; PRs read it, so caches stay small and unpoisoned.
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Unit + Robolectric tests with coverage
-        run: gradle testDebugUnitTest jacocoDebugReport --stacktrace
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      # Robolectric android-all jars live in ~/.m2, outside Gradle cache.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
+          restore-keys: robolectric-
+      - name: Unit + Robolectric + coverage + APK (single invocation)
+        run: gradle testDebugUnitTest jacocoDebugReport assembleDebug --build-cache --parallel --stacktrace
+      - name: Upload debug APK (auto, every green build)
+        uses: actions/upload-artifact@v4
+        with:
+          name: aegis-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 7
+          compression-level: 0
       - name: Upload coverage report
         if: always()
         uses: actions/upload-artifact@v4
@@ -21,58 +71,71 @@ jobs:
           name: jacoco-report
           path: app/build/reports/jacoco/jacocoDebugReport/
           if-no-files-found: ignore
-      - name: Assemble debug APK
-        run: gradle assembleDebug --stacktrace
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: aegis-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 7
+  # Emulator only when Android-facing code changed; AVD snapshot cached
+  # so boot is seconds. API35/pixel_8 = closest CI profile to Pixel 9a.
   instrumented:
+    needs: [changes, build]
+    if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
+        with: {distribution: temurin, java-version: "17"}
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+          cache-read-only: true
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
+          restore-keys: robolectric-
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      # Virtualised voice environment (dedicated testing-agent lane):
-      # real app/service/overlay on an emulator, speech fully mocked
-      # (FakeSpeechInput corpus + FakeSpeechOutput), screenshots pulled
-      # as artifacts. API 35 / pixel_8 is the closest profile the CI
-      # image offers today to the owner's Pixel 9a (SDK 37 on device);
-      # bump api-level/profile when the runner image ships 37/pixel_9a.
-      - name: Espresso + UI Automator + virtualised voice tests (emulator)
+      - name: Cache AVD snapshot
+        id: avd-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api35-google_apis-x86_64-pixel_8-v1
+      - name: Create AVD snapshot (cache miss only)
+        if: steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_8
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "AVD snapshot generated for cache"
+      - name: Espresso + UI Automator + virtualised voice tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_8
+          force-avd-creation: false
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          # Two phases: the no-mic-permission test must run on a fresh
-          # install, before any test grants RECORD_AUDIO. Revoking a
-          # granted permission from instrumentation kills the app process
-          # (and the tests with it), so it can never be reset in-suite.
-          # Each connectedDebugAndroidTest invocation reinstalls the APK.
+          # Phase 1 fresh-install no-mic test first (revoking kills process).
           script: |
-            gradle connectedDebugAndroidTest --stacktrace -Pandroid.testInstrumentationRunnerArguments.class=com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
-            gradle connectedDebugAndroidTest --stacktrace -Pandroid.testInstrumentationRunnerArguments.notClass=com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
+            gradle connectedDebugAndroidTest --build-cache --parallel --stacktrace -Pandroid.testInstrumentationRunnerArguments.class=com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
+            gradle connectedDebugAndroidTest --build-cache --parallel --stacktrace -Pandroid.testInstrumentationRunnerArguments.notClass=com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
+            adb shell mkdir -p /sdcard/aegis-screenshots
+            adb shell screencap -p /sdcard/aegis-screenshots/main.png
             mkdir -p aegis-screenshots
-            adb install -r app/build/outputs/apk/debug/app-debug.apk || adb install -r 
-            adb shell monkey -p com.arengineering.aegis -c android.intent.category.LAUNCHER 1 || true
-            sleep 5
-            adb exec-out screencap -p > aegis-screenshots/main.png
             adb pull /sdcard/aegis-screenshots/. aegis-screenshots/ || true
+            adb pull /sdcard/Android/data/com.arengineering.aegis/files/aegis-screenshots/. aegis-screenshots/ || true
             ls -la aegis-screenshots/
             test -n "$(ls aegis-screenshots/*.png 2>/dev/null)"
       - name: Upload emulator screenshots
@@ -82,6 +145,7 @@ jobs:
           name: aegis-emulator-screenshots
           path: aegis-screenshots/
           if-no-files-found: ignore
+          retention-days: 7
       - name: Upload instrumented test reports
         if: failure()
         uses: actions/upload-artifact@v4
@@ -89,3 +153,4 @@ jobs:
           name: aegis-instrumented-reports
           path: app/build/reports/androidTests/
           if-no-files-found: ignore
+          retention-days: 7

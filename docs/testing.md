@@ -200,3 +200,6 @@ transcript (emulator has no Spanish STT model) -> WakeGate ->
 CommandParser. `StabilityRegressionTest` asserts wake fixtures start
 the recogniser exactly once and parse REMEMBER/REMIND, while silence,
 white noise and ambient speech never activate/store.
+
+## Fast/cheap CI
+Paths-filter skips docs-only runs and emulator on non-Android changes; Gradle build cache + parallel, Robolectric `~/.m2` cache, AVD snapshot cache, concurrency cancellation, 7-day artifacts. Robolectric-first, emulator smoke last. Codespaces: enable prebuilds for `.devcontainer` in repo settings.
