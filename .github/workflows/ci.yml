@@ -68,7 +68,7 @@ jobs:
             gradle connectedDebugAndroidTest --stacktrace -Pandroid.testInstrumentationRunnerArguments.class=com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
             gradle connectedDebugAndroidTest --stacktrace -Pandroid.testInstrumentationRunnerArguments.notClass=com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
             mkdir -p aegis-screenshots
-            adb pull /sdcard/Android/data/com.arengineering.aegis/files/aegis-screenshots/. aegis-screenshots/ || true
+            adb pull /sdcard/aegis-screenshots/. aegis-screenshots/ || true
             ls -la aegis-screenshots/
             test -n "$(ls aegis-screenshots/*.png 2>/dev/null)"
       - name: Upload emulator screenshots
