@@ -9,7 +9,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.NoMatchingViewException
 import androidx.test.espresso.PerformException
-import androidx.test.espresso.RootViewWithoutFocusException
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.matches
@@ -124,7 +123,6 @@ private fun robustClick(
             return
         } catch (e: NoMatchingViewException) {
             lastError = e
-        } catch (e: RootViewWithoutFocusException) { lastError = e } catch (e: PerformException) {
             lastError = e
         }
         // The Espresso click may still have landed and raised the
@@ -153,7 +151,6 @@ private fun assertTitleDisplayed(scenario: ActivityScenario<MainActivity>) {
             return
         } catch (e: NoMatchingViewException) {
             lastError = e
-        } catch (e: RootViewWithoutFocusException) { lastError = e } catch (e: PerformException) {
             lastError = e
         } catch (e: AssertionError) {
             lastError = e
