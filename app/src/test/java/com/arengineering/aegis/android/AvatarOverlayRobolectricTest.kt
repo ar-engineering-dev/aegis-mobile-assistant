@@ -11,6 +11,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows
+import org.robolectric.shadows.ShadowWindowManagerImpl
 import org.robolectric.annotation.Config
 
 /**
@@ -27,7 +28,7 @@ class AvatarOverlayRobolectricTest {
         // Robolectric default: overlay permission not granted.
         assertFalse(Settings.canDrawOverlays(context))
         val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        val shadow = Shadows.shadowOf(wm)
+        val shadow = Shadows.shadowOf(wm) as ShadowWindowManagerImpl
         val before = shadow.views.size
 
         val overlay = AvatarOverlay(context)
