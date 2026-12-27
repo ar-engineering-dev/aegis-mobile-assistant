@@ -9,6 +9,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.NoMatchingViewException
 import androidx.test.espresso.PerformException
+import androidx.test.espresso.RootViewWithoutFocusException
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.matches
@@ -114,7 +115,7 @@ private fun robustClick(
 ) {
     val pkg = ApplicationProvider.getApplicationContext<Context>().packageName
     var lastError: Throwable? = null
-    repeat(3) {
+    repeat(5) {
         // A leftover dialog from a previous tap owns focus; clear it.
         dismissPermissionDialogs(waitMs = 1_500)
         waitForWindowFocus(scenario)
@@ -123,7 +124,7 @@ private fun robustClick(
             return
         } catch (e: NoMatchingViewException) {
             lastError = e
-        } catch (e: PerformException) {
+        } catch (e: RootViewWithoutFocusException) { lastError = e } catch (e: PerformException) {
             lastError = e
         }
         // The Espresso click may still have landed and raised the
@@ -143,7 +144,7 @@ private fun robustClick(
 /** Title visibility with the same focus/dialog tolerance as clicks. */
 private fun assertTitleDisplayed(scenario: ActivityScenario<MainActivity>) {
     var lastError: Throwable? = null
-    repeat(3) {
+    repeat(5) {
         dismissPermissionDialogs(waitMs = 1_500)
         waitForWindowFocus(scenario)
         try {
@@ -152,7 +153,7 @@ private fun assertTitleDisplayed(scenario: ActivityScenario<MainActivity>) {
             return
         } catch (e: NoMatchingViewException) {
             lastError = e
-        } catch (e: PerformException) {
+        } catch (e: RootViewWithoutFocusException) { lastError = e } catch (e: PerformException) {
             lastError = e
         } catch (e: AssertionError) {
             lastError = e
