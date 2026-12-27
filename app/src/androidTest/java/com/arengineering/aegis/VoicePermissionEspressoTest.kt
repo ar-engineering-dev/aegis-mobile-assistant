@@ -121,7 +121,7 @@ private fun robustClick(
         try {
             onView(withId(viewId)).perform(scrollTo(), click())
             return
-        } catch (e: NoMatchingViewException) {
+        } catch (e: RuntimeException) {
             lastError = e
             lastError = e
         }
@@ -149,7 +149,7 @@ private fun assertTitleDisplayed(scenario: ActivityScenario<MainActivity>) {
             onView(withId(R.id.aegis_title)).perform(scrollTo())
                 .check(matches(isDisplayed()))
             return
-        } catch (e: NoMatchingViewException) {
+        } catch (e: RuntimeException) {
             lastError = e
             lastError = e
         } catch (e: AssertionError) {
