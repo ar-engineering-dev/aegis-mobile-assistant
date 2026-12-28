@@ -1,0 +1,25 @@
+name: unpack-once
+on:
+  push:
+    branches: [feat/aegis-stability-gate]
+    paths: [.github/workflows/unpack-once.yml]
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/aegis-stability-gate
+      - run: |
+          set -x
+          sed -i 's/var rec: AudioRecord?/val rec: AudioRecord/' app/src/main/java/com/arengineering/aegis/android/OfflineSpeechAndroid.kt
+          grep -n "rec: AudioRecord" app/src/main/java/com/arengineering/aegis/android/OfflineSpeechAndroid.kt
+          rm .github/workflows/unpack-once.yml
+          git config user.name ar-engineering-dev
+          git config user.email ar-engineering-dev@users.noreply.github.com
+          git add -A
+          git diff --cached
+          git commit -m "fix: non-null AudioRecord in VAD loop"
+          git push origin HEAD:feat/aegis-stability-gate
