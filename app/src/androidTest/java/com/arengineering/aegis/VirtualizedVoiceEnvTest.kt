@@ -138,14 +138,14 @@ class VirtualizedVoiceEnvTest {
             )
             screenshot("03-overlay-dragged-to-corner")
 
-            // Touch-through: overlay is avatar-sized (<33% of screen
+            // Touch-through: overlay is avatar-sized (<25% of screen
             // width) and touches outside it reach the app underneath.
             val ob = device.findObject(By.descContains("AEGIS avatar overlay"))
                 ?.visibleBounds
             assertNotNull("overlay vanished before touch-through check", ob)
             assertTrue("overlay too wide: $ob",
-                ob!!.width() < device.displayWidth / 3 &&
-                    ob.height() < device.displayHeight / 3)
+                ob!!.width() < device.displayWidth / 4 &&
+                    ob.height() < device.displayHeight / 4)
             device.click(device.displayWidth / 2, device.displayHeight - 40)
             device.waitForIdle()
 
