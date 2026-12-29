@@ -14,7 +14,7 @@ package com.arengineering.aegis.core
 object OverlayWindowPolicy {
 
     /** Avatar window edge length. Window width == height == this, in px. */
-    const val SIZE_DP = 120
+    const val SIZE_DP = 96
 
     fun sizePx(density: Float): Int =
         (SIZE_DP * density.coerceAtLeast(0.5f)).toInt().coerceAtLeast(1)
