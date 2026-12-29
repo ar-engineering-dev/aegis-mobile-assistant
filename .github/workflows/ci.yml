@@ -131,10 +131,7 @@ jobs:
           script: |
             gradle connectedDebugAndroidTest --build-cache --parallel --stacktrace -Pandroid.testInstrumentationRunnerArguments.class=com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
             gradle connectedDebugAndroidTest --build-cache --parallel --stacktrace -Pandroid.testInstrumentationRunnerArguments.notClass=com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
-            adb shell mkdir -p /sdcard/aegis-screenshots
-            adb shell screencap -p /sdcard/aegis-screenshots/main.png
             mkdir -p aegis-screenshots
-            adb pull /sdcard/aegis-screenshots/. aegis-screenshots/ || true
             adb pull /sdcard/Android/data/com.arengineering.aegis/files/aegis-screenshots/. aegis-screenshots/ || true
             ls -la aegis-screenshots/
             test -n "$(ls aegis-screenshots/*.png 2>/dev/null)"
