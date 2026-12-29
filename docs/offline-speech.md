@@ -76,3 +76,7 @@ recogniser; ambient noise gives up as a miss after 14 probes.
 Regression: `VadGateTest.ambientNoiseNeverStartsRecognizerOrKeepsMicOn`.
 Sherpa-onnx VAD/KWS remains blocked as above; this reuses the
 existing AudioRecord/Vosk components only.
+
+## Sherpa-ONNX seam
+
+`core/SherpaSpeech.kt`: KWS/VAD/ASR/TTS interfaces + licence gate (unverified or non-HTTPS models never load). Engine Apache-2.0; per-model licences verified separately. Fallbacks: Vosk transcripts, VadGate, platform TTS. See `SherpaKws.BLOCKER`.

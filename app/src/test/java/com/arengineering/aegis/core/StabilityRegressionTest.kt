@@ -70,6 +70,14 @@ class StabilityRegressionTest {
             ServiceGuard.ERROR_SERVER_DISCONNECTED, 2))
     }
 
+    @Test fun ambientTenMinutesCannotStormRestarts() {
+        var elapsed = 0L; var misses = 0; var restarts = 0
+        while (elapsed < 600_000L) {
+            restarts++; elapsed += 500L + BurstPolicy.pauseAfterMisses(misses); misses++
+        }
+        assertTrue("restarts=$restarts in 10m", restarts <= 25)
+    }
+
     @Test fun idleAndHiddenPostNoBubbleWindow() {
         assertFalse(AvatarSurfacePolicy.shouldPost(AvatarMode.IDLE))
         assertFalse(AvatarSurfacePolicy.shouldPost(AvatarMode.HIDDEN))
