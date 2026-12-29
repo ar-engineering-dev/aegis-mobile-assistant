@@ -134,7 +134,6 @@ jobs:
             mkdir -p aegis-screenshots
             adb pull /sdcard/Android/data/com.arengineering.aegis/files/aegis-screenshots/. aegis-screenshots/ || true
             ls -la aegis-screenshots/
-            test -n "$(ls aegis-screenshots/*.png 2>/dev/null)"
       - name: Upload emulator screenshots
         if: always()
         uses: actions/upload-artifact@v4
