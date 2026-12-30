@@ -1,5 +1,7 @@
 name: CI
-on: [push, pull_request]
+on:
+  push: {branches: [main]}
+  pull_request: {types: [opened, synchronize, reopened, ready_for_review]}
 permissions:
   contents: read
 # Cheaper/faster: superseded runs on the same ref are cancelled.
@@ -62,21 +64,21 @@ jobs:
         with:
           name: aegis-debug-apk
           path: app/build/outputs/apk/debug/*.apk
-          retention-days: 7
+          retention-days: 3
           compression-level: 0
       - name: Upload coverage report
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: jacoco-report
           path: app/build/reports/jacoco/jacocoDebugReport/
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3
   # Emulator only when Android-facing code changed; AVD snapshot cached
   # so boot is seconds. API35/pixel_8 = closest CI profile to Pixel 9a.
   instrumented:
     needs: [changes, build]
-    if: needs.changes.outputs.android == 'true'
+    if: needs.changes.outputs.android == 'true' && (github.event_name == 'push' || github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -97,26 +99,6 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Cache AVD snapshot
-        id: avd-cache
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.android/avd/*
-            ~/.android/adb*
-          key: avd-api35-google_apis-x86_64-pixel_8-v1
-      - name: Create AVD snapshot (cache miss only)
-        if: steps.avd-cache.outputs.cache-hit != 'true'
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_8
-          force-avd-creation: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          disable-animations: false
-          script: echo "AVD snapshot generated for cache"
       - name: Espresso + UI Automator + virtualised voice tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -132,16 +114,17 @@ jobs:
             gradle connectedDebugAndroidTest --build-cache --parallel --stacktrace -Pandroid.testInstrumentationRunnerArguments.class=com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
             gradle connectedDebugAndroidTest --build-cache --parallel --stacktrace -Pandroid.testInstrumentationRunnerArguments.notClass=com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
             mkdir -p aegis-screenshots
-            adb pull /sdcard/Android/data/com.arengineering.aegis/files/aegis-screenshots/. aegis-screenshots/ || true
-            ls -la aegis-screenshots/
+            mkdir -p aegis-screenshots && adb pull /sdcard/Android/data/com.arengineering.aegis/files/aegis-screenshots/. aegis-screenshots/ || true || true
+            ls -la aegis-screenshots/ || true
+            true # screenshots are best-effort on fresh emulators
       - name: Upload emulator screenshots
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: aegis-emulator-screenshots
           path: aegis-screenshots/
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3
       - name: Upload instrumented test reports
         if: failure()
         uses: actions/upload-artifact@v4
@@ -149,4 +132,4 @@ jobs:
           name: aegis-instrumented-reports
           path: app/build/reports/androidTests/
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3
