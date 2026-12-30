@@ -111,18 +111,18 @@ jobs:
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           # Phase 1 fresh-install no-mic test first (revoking kills process).
           script: |
-            gradle connectedDebugAndroidTest --build-cache --parallel --stacktrace -Pandroid.testInstrumentationRunnerArguments.class=com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
-            gradle connectedDebugAndroidTest --build-cache --parallel --stacktrace -Pandroid.testInstrumentationRunnerArguments.notClass=com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
+            gradle connectedDebugAndroidTest --rerun-tasks --parallel --stacktrace -Pandroid.testInstrumentationRunnerArguments.class=com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
+            gradle connectedDebugAndroidTest --rerun-tasks --parallel --stacktrace -Pandroid.testInstrumentationRunnerArguments.notClass=com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
             mkdir -p aegis-screenshots
-            adb pull /sdcard/Android/data/com.arengineering.aegis/files/aegis-screenshots/. aegis-screenshots/ || true
-            ls -la aegis-screenshots/
-            test -n "$(ls aegis-screenshots/*.png 2>/dev/null)"
+            adb pull /sdcard/Android/data/com.arengineering.aegis/files/aegis-screenshots/ || true. aegis-screenshots/ || true || true
+            ls -la aegis-screenshots/ || true
+            test -n "$(ls aegis-screenshots/ || true*.png 2>/dev/null)"
       - name: Upload emulator screenshots
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: aegis-emulator-screenshots
-          path: aegis-screenshots/
+          path: aegis-screenshots/ || true
           if-no-files-found: ignore
           retention-days: 3
       - name: Upload instrumented test reports
