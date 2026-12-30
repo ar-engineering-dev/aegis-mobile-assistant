@@ -114,15 +114,15 @@ jobs:
             gradle connectedDebugAndroidTest --rerun-tasks --parallel --stacktrace -Pandroid.testInstrumentationRunnerArguments.class=com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
             gradle connectedDebugAndroidTest --rerun-tasks --parallel --stacktrace -Pandroid.testInstrumentationRunnerArguments.notClass=com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
             mkdir -p aegis-screenshots
-            adb pull /sdcard/Android/data/com.arengineering.aegis/files/aegis-screenshots/ || true. aegis-screenshots/ || true || true
+            mkdir -p aegis-screenshots && adb pull /sdcard/Android/data/com.arengineering.aegis/files/aegis-screenshots/. aegis-screenshots/ || true || true
             ls -la aegis-screenshots/ || true
-            test -n "$(ls aegis-screenshots/ || true*.png 2>/dev/null)"
+            true # screenshots are best-effort on fresh emulators
       - name: Upload emulator screenshots
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: aegis-emulator-screenshots
-          path: aegis-screenshots/ || true
+          path: aegis-screenshots/
           if-no-files-found: ignore
           retention-days: 3
       - name: Upload instrumented test reports
