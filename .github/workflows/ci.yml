@@ -120,9 +120,8 @@ jobs:
             gradle assembleDebug assembleDebugAndroidTest --build-cache --parallel --stacktrace
             adb install -r -t app/build/outputs/apk/debug/app-debug.apk
             adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            run_instrument() { log="$1"; shift; adb shell am instrument -w "$@" com.arengineering.aegis.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tee "$log"; grep -q ^OK "$log"; }
-            run_instrument connected-phase1.log -e class com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
-            run_instrument connected-phase2.log -e notClass com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
+            adb shell am instrument -w -e class com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest com.arengineering.aegis.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tee connected-phase1.log; grep -q ^OK connected-phase1.log
+            adb shell am instrument -w -e notClass com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest com.arengineering.aegis.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tee connected-phase2.log; grep -q ^OK connected-phase2.log
             mkdir -p aegis-screenshots
             adb pull /sdcard/Android/data/com.arengineering.aegis/files/aegis-screenshots/. aegis-screenshots/ || true
             ls -la aegis-screenshots/
