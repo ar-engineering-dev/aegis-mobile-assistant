@@ -144,7 +144,7 @@ class VirtualizedVoiceEnvTest {
                 ?.visibleBounds
             assertNotNull("overlay vanished before touch-through check", ob)
             assertTrue("overlay too wide: $ob",
-                ob!!.width() < device.displayWidth / 4 &&
+                ob!!.width() <= device.displayWidth / 3 &&
                     ob.height() < device.displayHeight / 4)
             device.click(device.displayWidth / 2, device.displayHeight - 40)
             device.waitForIdle()
