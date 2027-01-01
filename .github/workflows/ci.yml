@@ -116,8 +116,13 @@ jobs:
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           # Phase 1 fresh-install no-mic test first (revoking kills process).
           script: |
-            gradle connectedDebugAndroidTest --build-cache --parallel --stacktrace -Pandroid.testInstrumentationRunnerArguments.class=com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
-            gradle connectedDebugAndroidTest --build-cache --parallel --stacktrace -Pandroid.testInstrumentationRunnerArguments.notClass=com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
+            # Direct instrumentation keeps screenshot evidence (connected uninstalls the app).
+            gradle assembleDebug assembleDebugAndroidTest --build-cache --parallel --stacktrace
+            adb install -r -t app/build/outputs/apk/debug/app-debug.apk
+            adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            run_instrument() { log="$1"; shift; adb shell am instrument -w "$@" com.arengineering.aegis.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tee "$log"; grep -q ^OK "$log"; }
+            run_instrument connected-phase1.log -e class com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
+            run_instrument connected-phase2.log -e notClass com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
             mkdir -p aegis-screenshots
             adb pull /sdcard/Android/data/com.arengineering.aegis/files/aegis-screenshots/. aegis-screenshots/ || true
             ls -la aegis-screenshots/
