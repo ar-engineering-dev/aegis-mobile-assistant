@@ -156,10 +156,11 @@ SHA-256) but its Spanish weights are explicit opt-in download only
 APKs are all signed with the committed test-only keystore
 `app/debug.keystore` (public `android` password, like the stock
 Android debug key) and `versionCode` comes from
-`AEGIS_VERSION_CODE`, else the CI `GITHUB_RUN_NUMBER`, else `2`;
-`versionName` is `0.1.1`. A new test APK therefore installs **over**
+`AEGIS_VERSION_CODE`, else the CI `GITHUB_RUN_NUMBER`, else `103`;
+`versionName` is `0.2.3`. A new test APK therefore installs **over**
 the previous one, preserving data and granted permissions — no
-uninstall or re-setup. For a local build after a CI build, set
+uninstall or re-setup (`adb install -r <apk>`; never uninstall first,
+that is what wipes data/permissions). 0.2.3 adds no new permission. For a local build after a CI build, set
 `AEGIS_VERSION_CODE` higher than the installed one (Android blocks
 downgrades). One last manual uninstall may be needed when moving
 from a pre-2026-12-27 APK, which was signed with a per-runner key.

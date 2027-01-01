@@ -1,6 +1,7 @@
 package com.arengineering.aegis.core
 
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -34,6 +35,31 @@ class BuildSigningPolicyTest {
         assertTrue(gradle.contains("versionCode = aegisVersionCode"))
         assertFalse(gradle.contains("versionCode = 1"))
         assertTrue(repoFile("app/debug.keystore").length() > 0)
+    }
+
+    // 0.2.3 install-over: same applicationId + same test key +
+    // versionCode floor above 0.2.2's 102, and no new permission
+    // (a new restricted permission would re-prompt / lose grants).
+    @Test fun update023InstallsOverPreservingDataAndPermissions() {
+        val gradle = repoFile("app/build.gradle.kts").readText()
+        assertTrue(gradle.contains("applicationId = \"com.arengineering.aegis\""))
+        assertTrue(gradle.contains("versionName = \"0.2.3\""))
+        assertTrue(gradle.contains("takeIf { it > 103 } ?: 103"))
+        val manifest = repoFile("app/src/main/AndroidManifest.xml").readText()
+        val permissions = Regex("uses-permission android:name=\"([^\"]+)\"")
+            .findAll(manifest).map { it.groupValues[1] }.toSet()
+        assertEquals(
+            setOf(
+                "android.permission.RECORD_AUDIO",
+                "android.permission.FOREGROUND_SERVICE",
+                "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+                "android.permission.POST_NOTIFICATIONS",
+                "android.permission.INTERNET",
+                "android.permission.RECEIVE_BOOT_COMPLETED",
+                "android.permission.SYSTEM_ALERT_WINDOW",
+            ),
+            permissions,
+        )
     }
 
     @Test fun releaseNeverUsesCommittedDebugKey() {

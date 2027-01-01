@@ -385,6 +385,14 @@ class AegisService : Service() {
      * while SPEAKING, finishSpeaking reschedules).
      */
     private fun handleFinal(generation: Int, heard: String) {
+        // Stale final from a dead burst: schedule nothing and, above
+        // all, do not erase the current burst's salvage partial
+        // (0.2.3 regression: a late callback dropped a real command
+        // that a following error 7/6 would have salvaged).
+        if (generation != session.generation) {
+            log("I", "stt", "stale final ignored gen=$generation")
+            return
+        }
         lastPartial = ""
         when (session.onFinal(generation, heard, System.currentTimeMillis())) {
             FinalDecision.PROCESS -> {
@@ -474,6 +482,12 @@ class AegisService : Service() {
     }
 
     private fun onSttError(generation: Int, error: Int) {
+        // Stale error: same rule as stale finals -- it must not
+        // consume the current burst's salvage partial or schedule.
+        if (generation != session.generation) {
+            log("I", "stt", "stale error ignored gen=$generation error=$error")
+            return
+        }
         // Salvage: recogniser heard a usable command as a partial,
         // then errored (7 no-match / 6 speech timeout) with no final
         // result. Act on the partial instead of dropping the command.

@@ -15,6 +15,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows
 import org.robolectric.shadows.ShadowSettings
 import org.robolectric.shadows.ShadowWindowManagerImpl
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import org.robolectric.annotation.Config
@@ -76,6 +77,45 @@ class AvatarOverlayRobolectricTest {
             assertFalse(overlay.isShowing)
             assertEquals("window must be removed after tapping X",
                 before, shadow.views.size)
+            overlay.destroy()
+        } finally {
+            ShadowSettings.setCanDrawOverlays(false)
+        }
+    }
+
+    // Regression (0.2.3): ACTION_CANCEL (system-aborted gesture)
+    // counted as tap/long-press, invoking listening or opening
+    // settings by itself. Cancel must do neither; a real tap still does.
+    @Test fun cancelledGestureIsNotTapOrLongPress() {
+        val context = RuntimeEnvironment.getApplication()
+        ShadowSettings.setCanDrawOverlays(true)
+        try {
+            val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+            val shadow = Shadows.shadowOf(wm) as ShadowWindowManagerImpl
+            val overlay = AvatarOverlay(context)
+            var taps = 0
+            var longPresses = 0
+            overlay.onTap = { taps++ }
+            overlay.onLongPress = { longPresses++ }
+            assertTrue(overlay.show(AvatarMode.LISTENING))
+            val root = shadow.views.last() as ViewGroup
+            val avatar = root.getChildAt(0)
+            fun dispatch(action: Int, down: Long, at: Long) {
+                val event = MotionEvent.obtain(down, at, action, 10f, 10f, 0)
+                avatar.dispatchTouchEvent(event)
+                event.recycle()
+            }
+            // Long cancelled gesture: neither tap nor long-press.
+            dispatch(MotionEvent.ACTION_DOWN, 0L, 0L)
+            dispatch(MotionEvent.ACTION_CANCEL, 0L, 900L)
+            assertEquals(0, taps)
+            assertEquals(0, longPresses)
+            assertTrue("cancel must not hide the face", overlay.isShowing)
+            // Real short tap still invokes exactly once.
+            dispatch(MotionEvent.ACTION_DOWN, 1_000L, 1_000L)
+            dispatch(MotionEvent.ACTION_UP, 1_000L, 1_100L)
+            assertEquals(1, taps)
+            assertEquals(0, longPresses)
             overlay.destroy()
         } finally {
             ShadowSettings.setCanDrawOverlays(false)

@@ -5,6 +5,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import com.arengineering.aegis.core.SpeechOutput
+import com.arengineering.aegis.core.UtteranceTracker
 import com.arengineering.aegis.core.VoiceConfig
 import java.util.Locale
 
@@ -56,6 +57,9 @@ class AegisSpeaker(
     private var tts: TextToSpeech? = null
     private var ready = false
     private var pending: String? = null
+    // Only the latest utterance may flip speaking state (0.2.3:
+    // a QUEUE_FLUSHed utterance's onDone used to end the new one).
+    private val utterances = UtteranceTracker()
 
     init {
         // TTS engine may be missing/broken: never crash on init.
@@ -71,13 +75,22 @@ class AegisSpeaker(
                 }
             }
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) =
-                    runCatching { onSpeakingChanged(true) }.let { }
-                override fun onDone(utteranceId: String?) =
-                    runCatching { onSpeakingChanged(false) }.let { }
+                override fun onStart(utteranceId: String?) {
+                    if (utterances.isCurrent(utteranceId)) {
+                        runCatching { onSpeakingChanged(true) }
+                    }
+                }
+                override fun onDone(utteranceId: String?) {
+                    if (utterances.isCurrent(utteranceId)) {
+                        runCatching { onSpeakingChanged(false) }
+                    }
+                }
                 @Deprecated("Deprecated in Java")
-                override fun onError(utteranceId: String?) =
-                    runCatching { onSpeakingChanged(false) }.let { }
+                override fun onError(utteranceId: String?) {
+                    if (utterances.isCurrent(utteranceId)) {
+                        runCatching { onSpeakingChanged(false) }
+                    }
+                }
             })
         }.onFailure { ready = false; tts = null }
     }
@@ -103,11 +116,13 @@ class AegisSpeaker(
         }
         runCatching {
             applyConfig()
-            tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, UTTERANCE_ID)
+            tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, utterances.nextId())
         }
     }
 
     override fun shutdown() {
+        utterances.invalidate()
+        pending = null
         runCatching { tts?.stop() }
         runCatching { tts?.shutdown() }
         tts = null
@@ -140,7 +155,6 @@ class AegisSpeaker(
     }
 
     companion object {
-        private const val UTTERANCE_ID = "aegis-utterance"
         private const val MAX_SPOKEN_CHARS = 500
     }
 }

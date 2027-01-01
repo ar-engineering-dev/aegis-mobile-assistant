@@ -284,7 +284,25 @@ class AvatarOverlay(context: Context) {
                     }
                     true
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                MotionEvent.ACTION_CANCEL -> {
+                    // Gesture aborted by the system (call, shade, ...):
+                    // snap a drag back to an edge, but never count it
+                    // as a tap/long-press (0.2.3: cancel used to invoke
+                    // listening or open settings by itself).
+                    if (dragging) {
+                        val (screenW, screenH) = screenSizePx()
+                        val snapped = (position ?: startPos)
+                            .snappedToEdge(screenW, screenH, sizePx, marginPx)
+                        position = snapped
+                        layoutParams.x = snapped.x
+                        layoutParams.y = snapped.y
+                        runCatching { windowManager?.updateViewLayout(container, layoutParams) }
+                        runCatching { settings.saveAvatarPosition(snapped) }
+                    }
+                    dragging = false
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
                     if (dragging) {
                         val (screenW, screenH) = screenSizePx()
                         val snapped = (position ?: startPos)
