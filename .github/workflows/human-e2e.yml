@@ -11,15 +11,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with: {distribution: temurin, java-version: "17"}
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.9"
           cache-read-only: true
       - name: Cache pinned sherpa-onnx AAR (48 MB, SHA-256 verified in build)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: app/build/sherpa
           key: sherpa-aar-1.13.8-633c24321e06
@@ -44,5 +44,5 @@ jobs:
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: scripts/human-e2e.sh
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with: {name: human-e2e-evidence, path: e2e-artifacts/, if-no-files-found: warn, retention-days: 7}

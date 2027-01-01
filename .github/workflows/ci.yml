@@ -18,8 +18,8 @@ jobs:
       code: ${{ steps.filter.outputs.code }}
       android: ${{ steps.filter.outputs.android }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
         id: filter
         with:
           filters: |
@@ -42,22 +42,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with: {distribution: temurin, java-version: "17"}
       # Gradle user-home cache (dependencies + build cache). Only main
       # writes it; PRs read it, so caches stay small and unpoisoned.
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.9"
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       # Robolectric android-all jars live in ~/.m2, outside Gradle cache.
       - name: Cache pinned sherpa-onnx AAR (48 MB, SHA-256 verified in build)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: app/build/sherpa
           key: sherpa-aar-1.13.8-633c24321e06
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
@@ -65,7 +65,7 @@ jobs:
       - name: Unit + Robolectric + coverage + APK (single invocation)
         run: gradle testDebugUnitTest jacocoDebugReport assembleDebug --build-cache --parallel --stacktrace
       - name: Upload debug APK (auto, every green build)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: aegis-debug-apk
           path: app/build/outputs/apk/debug/*.apk
@@ -73,7 +73,7 @@ jobs:
           compression-level: 0
       - name: Upload coverage report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: jacoco-report
           path: app/build/reports/jacoco/jacocoDebugReport/
@@ -87,14 +87,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with: {distribution: temurin, java-version: "17"}
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.9"
           cache-read-only: true
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
@@ -129,7 +129,7 @@ jobs:
             test -n "$(ls aegis-screenshots/*.png 2>/dev/null)"
       - name: Upload emulator screenshots
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: aegis-emulator-screenshots
           path: aegis-screenshots/
@@ -137,7 +137,7 @@ jobs:
           retention-days: 3
       - name: Upload instrumented test reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: aegis-instrumented-reports
           path: app/build/reports/androidTests/
