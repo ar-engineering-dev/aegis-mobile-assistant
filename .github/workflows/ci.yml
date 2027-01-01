@@ -52,6 +52,11 @@ jobs:
           gradle-version: "8.9"
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       # Robolectric android-all jars live in ~/.m2, outside Gradle cache.
+      - name: Cache pinned sherpa-onnx AAR (48 MB, SHA-256 verified in build)
+        uses: actions/cache@v4
+        with:
+          path: app/build/sherpa
+          key: sherpa-aar-1.13.8-633c24321e06
       - uses: actions/cache@v4
         with:
           path: ~/.m2/repository/org/robolectric
@@ -114,9 +119,9 @@ jobs:
             gradle connectedDebugAndroidTest --build-cache --parallel --stacktrace -Pandroid.testInstrumentationRunnerArguments.class=com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
             gradle connectedDebugAndroidTest --build-cache --parallel --stacktrace -Pandroid.testInstrumentationRunnerArguments.notClass=com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
             mkdir -p aegis-screenshots
-            mkdir -p aegis-screenshots && adb pull /sdcard/Android/data/com.arengineering.aegis/files/aegis-screenshots/. aegis-screenshots/ || true || true
-            ls -la aegis-screenshots/ || true
-            true # screenshots are best-effort on fresh emulators
+            adb pull /sdcard/Android/data/com.arengineering.aegis/files/aegis-screenshots/. aegis-screenshots/ || true
+            ls -la aegis-screenshots/
+            test -n "$(ls aegis-screenshots/*.png 2>/dev/null)"
       - name: Upload emulator screenshots
         if: failure()
         uses: actions/upload-artifact@v4

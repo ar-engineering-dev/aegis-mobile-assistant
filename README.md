@@ -140,9 +140,11 @@ no options screen: launching AEGIS starts burst-loop and closes; the
 floating avatar appears when you say "Aegis, ..." (or a clear command),
 drag/snap it anywhere, tap to invoke, **long-press it for settings**,
 and it hides after 20 s idle. Wake detection runs on the existing
-Vosk + WakeGate path; dedicated Sherpa-ONNX KWS remains a documented
-seam (see `docs/offline-speech.md` blocker: no Maven AAR, Spanish KWS
-model licence unverified).
+Vosk + WakeGate path by default; a real Sherpa-ONNX KeywordSpotter
+adapter is included (official AAR fetched at build time, pinned
+SHA-256) but its Spanish weights are explicit opt-in download only
+— tagged Apache-2.0, not cleanly licence-verified, never bundled
+(see `docs/offline-speech.md`).
 
 ## Updating
 
@@ -181,4 +183,4 @@ recognizer/TTS quality, battery) — debug logs are the evidence channel.
 
 MIT — see [LICENSE](LICENSE).
 
-Offline speech (Vosk ES/JA on demand, platform STT fallback, Sherpa-ONNX KWS seam): see `docs/offline-speech.md`.
+Offline speech (Vosk ES/JA on demand, platform STT fallback, Sherpa-ONNX KWS opt-in): see `docs/offline-speech.md`.

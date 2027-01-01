@@ -10,7 +10,6 @@ import com.arengineering.aegis.core.AudioConfig
 import com.arengineering.aegis.core.DownloadProgress
 import com.arengineering.aegis.core.OfflineModel
 import com.arengineering.aegis.core.SafeZipEntry
-import com.arengineering.aegis.core.SherpaKws
 import com.arengineering.aegis.core.DutyCycleVad
 import com.arengineering.aegis.core.FrameStats
 import com.arengineering.aegis.core.SpeechInput
@@ -203,9 +202,9 @@ class VoskSpeechInput(
 
 /**
  * 16 kHz mono AudioRecord pipeline feeding a [WakeWordEngine]
- * (Sherpa-ONNX KeywordSpotter once unblocked) and reporting RMS level
- * for the avatar pulse. Not started while no engine exists: wake
- * detection currently runs on Vosk transcripts via WakeGate.
+ * (Sherpa-ONNX KeywordSpotter when its opt-in model is installed;
+ * see SherpaWakeEngine.kt) and reporting RMS level for the avatar
+ * pulse. Without that model wake runs on Vosk transcripts/WakeGate.
  */
 class AudioRecordPipeline(
     private val context: Context,
@@ -266,21 +265,6 @@ class AudioRecordPipeline(
         thread = null
         recorder = null
     }
-}
-
-/**
- * Sherpa-ONNX keyword-spotter factory: intentionally returns null
- * today. See [SherpaKws.BLOCKER] — no Maven AAR and the Spanish KWS
- * model licence is unverified, so shipping it would mean either a
- * tens-of-MB APK jump via a GitHub-release binary or redistributing
- * weights of unknown licence. The seam ([WakeWordEngine] +
- * [AudioRecordPipeline]) is ready; wake runs on Vosk transcripts
- * through WakeGate until the blocker clears. This is not a stub
- * detector: nothing here pretends to spot keywords.
- */
-object SherpaWakeEngineFactory {
-    val blocker: String = SherpaKws.BLOCKER
-    fun create(): WakeWordEngine? = null
 }
 
 /**

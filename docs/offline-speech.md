@@ -1,4 +1,4 @@
-# Offline speech: Vosk now, Sherpa-ONNX KWS seam
+# Offline speech: Vosk default, Sherpa-ONNX KWS opt-in
 
 On-device logs showed the platform recogniser mangling "Aegis" in
 Spanish and failing bursts with errors 7 (no match) and 11 (server
@@ -13,7 +13,7 @@ source, instead of building wake/STT from scratch.
 | Command STT (JA) | Vosk `vosk-model-small-ja-0.22` (~50 MB) | Apache-2.0 (code + weights) | Downloaded on demand |
 | Wake gate | Transcript gate (`WakeGate`) on Vosk output | This repo (MIT) | In APK |
 | Fallback STT | Platform `SpeechRecognizer` | Device vendor | Used until a model is downloaded, and for en-US |
-| Dedicated wake engine | Sherpa-ONNX KeywordSpotter | Engine Apache-2.0 | **Seam only — see blocker** |
+| Dedicated wake engine | Sherpa-ONNX KeywordSpotter (real adapter) | Engine Apache-2.0; ES weights tagged Apache-2.0, not cleanly verified | **Opt-in download only — see below** |
 
 - Dependency: `com.alphacephei:vosk-android:0.3.75@aar` +
   `net.java.dev.jna:jna:5.18.1@aar` (JNA dual LGPL-2.1-or-later /
@@ -33,27 +33,40 @@ source, instead of building wake/STT from scratch.
 - Model unpacking is zip-slip guarded and staged: a failed download
   never leaves a half model.
 
-## Sherpa-ONNX blocker (verified 2026-12-25)
+## Sherpa-ONNX status (verified 2026-12-31)
 
-Sherpa-ONNX keyword spotting is the right dedicated wake engine
-(open-vocabulary, no retraining, Apache-2.0 engine; the English
-GigaSpeech KWS model `sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01`
-is Apache-2.0 per its model card). It is **not shipped yet** because:
+Engine: official AAR `sherpa-onnx-1.13.8.aar` from k2-fsa GitHub
+releases (Apache-2.0, still no Maven Central artifact), fetched at
+build time with pinned SHA-256
+`633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91bdb13bd96`
+(app/build.gradle.kts `fetchSherpaAar`, cached under build/, never
+committed). ABI filters prune native libs to arm64-v8a + x86_64;
+expect a materially larger APK (ONNX Runtime). `SherpaWakeEngine`
+implements `WakeWordEngine` over the real `KeywordSpotter`
+(16 kHz float frames, reset after a spot, guarded close).
 
-1. No Maven Central Android artifact exists; the official AAR is
-   published only via GitHub releases and bundles ONNX Runtime,
-   growing the APK by tens of MB.
-2. The Spanish open-vocabulary KWS model's weight licence could not
-   be verified from an official source, so the app must not
-   redistribute or auto-download those weights yet.
+Spanish model: `jguerrisi/sherpa-onnx-kws-zipformer-es-3M-2026-08-08`
+pinned revision `b55eae785857eba4af1e24b200104354be23a975`, int8
+encoder+decoder+joiner+tokens ~5 MB, per-file SHA-256/size pinned in
+`core/SherpaKwsModel.kt`. Licence verdict: **not cleanly verified**.
+The repo is tagged Apache-2.0 and the author confirmed Apache-2.0
+intent for the weights, listing Piper augmentation voices
+(es_ES-davefx CC0, es_ES-sharvard CC BY 3.0, es_MX-ald Unlicense;
+MLS/MUSAN CC BY 4.0), but the model card calls the licence a
+"suggested default", asks redistributors to verify voice licences,
+and the author gives no unconditional third-party warranty (one
+voice model has research-only ancestry). Therefore: weights are
+never bundled, auto-downloaded or redistributed;
+`SherpaKwsModelManager.download` refuses without explicit
+licence acknowledgement, verifies hashes, stages atomically.
+`SherpaWakeEngineFactory` returns null until installed, so default
+wake stays Vosk transcripts + WakeGate. keywords.txt is BPE-tokenised
+for aegis/ejis/egis/áegis/oye aegis/ok aegis at the card's operating
+point (boost 1.0, threshold 0.20); unseen-phrase recall is unproven
+until emulator/device audio tests pass — do not claim it works yet.
 
-Unblock path: fetch the AAR at build time with a pinned SHA-256,
-verify/pick a cleanly-licensed KWS model, download it on demand
-like Vosk, tokenise the wake phrases with sherpa's `text2token`, and
-implement `WakeWordEngine` over `KeywordSpotter`. The seam
-(`WakeWordEngine` + `AudioRecordPipeline` + `FakeWakeWordEngine`)
-and its tests are already in place; nothing pretends to spot
-keywords today.
+Sources: https://github.com/k2-fsa/sherpa-onnx/releases/tag/v1.13.8 ·
+https://huggingface.co/jguerrisi/sherpa-onnx-kws-zipformer-es-3M-2026-08-08
 
 ## Testing
 
@@ -79,4 +92,4 @@ existing AudioRecord/Vosk components only.
 
 ## Sherpa-ONNX seam
 
-`core/SherpaSpeech.kt`: KWS/VAD/ASR/TTS interfaces + licence gate (unverified or non-HTTPS models never load). Engine Apache-2.0; per-model licences verified separately. Fallbacks: Vosk transcripts, VadGate, platform TTS. See `SherpaKws.BLOCKER`.
+`core/SherpaSpeech.kt`: KWS/VAD/ASR/TTS interfaces + licence gate (unverified or non-HTTPS models never load automatically). `core/SherpaKwsModel.kt`: pinned engine/model catalog + keywords. Fallbacks: Vosk transcripts, VadGate, platform TTS. See `SherpaKws.BLOCKER`.

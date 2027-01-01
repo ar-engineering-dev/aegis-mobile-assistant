@@ -15,5 +15,19 @@ Third-party components:
   Apache-2.0; used here under the Apache License, Version 2.0.
   https://github.com/java-native-access/jna
 
-Sherpa-ONNX is not bundled or downloaded by this app today; see
-docs/offline-speech.md for the documented blocker and licences.
+* Sherpa-ONNX engine (com.k2fsa.sherpa.onnx, incl. ONNX Runtime),
+  Copyright k2-fsa contributors / Microsoft.
+  Licensed under the Apache License, Version 2.0.
+  https://github.com/k2-fsa/sherpa-onnx
+  The official AAR (v1.13.8) is fetched at build time with a pinned
+  SHA-256 and is not committed to this repository.
+
+* Spanish KWS model sherpa-onnx-kws-zipformer-es-3M-2026-08-08
+  (jguerrisi, Hugging Face), tagged Apache-2.0. NOT bundled,
+  auto-downloaded or redistributed by this app: its model card asks
+  redistributors to verify the Piper voices used for keyword
+  augmentation (author-listed: es_ES-davefx CC0, es_ES-sharvard
+  CC BY 3.0, es_MX-ald Unlicense; training data MLS Spanish and
+  MUSAN, both CC BY 4.0). Download is explicit user opt-in only,
+  from the pinned upstream revision, with per-file SHA-256 checks.
+  See docs/offline-speech.md.

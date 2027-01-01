@@ -12,9 +12,10 @@ package com.arengineering.aegis.core
  *   downloaded on demand into app-private storage, never bundled, so
  *   the APK does not grow by 40-50 MB per language.
  * - **Sherpa-ONNX keyword spotting** for a dedicated "Aegis" wake
- *   engine. That half is currently a seam, not a shipped engine: see
- *   [SherpaKws.BLOCKER]. Until it lands, wake detection runs on Vosk
- *   transcripts through [WakeGate], exactly as it did on platform STT.
+ *   engine: real KeywordSpotter adapter + pinned Spanish model
+ *   catalog, but the weights are explicit opt-in download only
+ *   (licence not cleanly verified, see [SherpaKws.BLOCKER]). Default
+ *   wake detection still runs on Vosk transcripts through [WakeGate].
  * - **Platform SpeechRecognizer** stays as the fallback whenever no
  *   offline model is installed (or the language has none, e.g. en-US).
  *
@@ -85,10 +86,10 @@ object WakeKeywords {
     val PHRASES = listOf("aegis", "oye aegis", "ok aegis")
 
     /**
-     * Plain-phrase keyword list. Sherpa-ONNX consumes tokenised lines
-     * (its `text2token` step converts phrases with the model's token
-     * table); this list is the input to that step, not a ready-made
-     * keywords.txt. Do not ship it as one.
+     * Plain-phrase keyword list (transcript gate / documentation).
+     * The ready-made tokenised keywords.txt for the Spanish KWS model
+     * is SherpaKwsModel.KEYWORDS_FILE_CONTENT; do not ship this plain
+     * list as a keywords.txt.
      */
     fun phrasesFileContent(): String = PHRASES.joinToString("\n") + "\n"
 }
@@ -99,26 +100,25 @@ object SherpaKws {
     const val VERIFIED_MODEL = "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01"
 
     /**
-     * Documented blocker (verified 2026-12-25): sherpa-onnx publishes
-     * no Maven Central Android artifact; the official AAR ships only
-     * via GitHub releases and bundles ONNX Runtime, which grows the
-     * APK by tens of MB. The Spanish open-vocabulary KWS model's
-     * weight licence could not be verified from an official source,
-     * so it must not be redistributed/downloaded by the app yet.
-     * Shipping path when unblocked: fetch the AAR at build time with
-     * a pinned SHA-256, download the KWS model on demand like Vosk,
-     * tokenise [WakeKeywords.PHRASES] with text2token, and implement
-     * [WakeWordEngine] over KeywordSpotter. Until then the seam below
-     * is the integration point and wake runs on Vosk transcripts.
+     * Status (verified 2026-12-31): the official AAR now ships from
+     * k2-fsa GitHub releases and is fetched at build time with a
+     * pinned SHA-256 (SherpaKwsModel); [WakeWordEngine] is implemented
+     * over KeywordSpotter in the Android layer. Remaining blocker is
+     * only the Spanish weights' licence: tagged/intended Apache-2.0
+     * but not cleanly verified (model card caveat), so they are
+     * explicit opt-in download only, never bundled, auto-downloaded
+     * or redistributed, and wake stays on Vosk transcripts until the
+     * user opts in and unseen-phrase recall is proven on device.
      */
     const val BLOCKER =
-        "No Maven AAR (GitHub-release AAR + ONNX Runtime APK growth); " +
-            "Spanish KWS model weight licence unverified."
+        "Spanish KWS weights licence not cleanly verified: " +
+            "opt-in download only; Vosk transcript wake gate stays default."
 }
 
 /**
- * Dedicated wake-word engine seam. Production implementation will be
- * Sherpa-ONNX KeywordSpotter (see [SherpaKws.BLOCKER]); tests use
+ * Dedicated wake-word engine seam. Production implementation is
+ * Sherpa-ONNX KeywordSpotter (Android layer, opt-in model; see
+ * [SherpaKws.BLOCKER]); tests use
  * [FakeWakeWordEngine]. Feed 16 kHz mono float frames from the
  * AudioRecord pipeline; returns the spotted keyword or null.
  */
