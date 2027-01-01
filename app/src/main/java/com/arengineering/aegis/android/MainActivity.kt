@@ -2,6 +2,7 @@ package com.arengineering.aegis.android
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -19,6 +20,7 @@ import com.arengineering.aegis.R
 import com.arengineering.aegis.core.MemorySearch
 import com.arengineering.aegis.core.AvatarMode
 import com.arengineering.aegis.core.LaunchPolicy
+import com.arengineering.aegis.core.OverlayPermissionGuidance
 
 /**
  * Avatar-first final UX: after setup, launching starts burst-loop and
@@ -122,17 +124,7 @@ class MainActivity : Activity() {
             id = R.id.aegis_overlay_permission
             contentDescription = "Allow avatar over other apps"
             text = "Allow avatar over other apps (optional)"
-            setOnClickListener {
-                // Special grant: only via system settings, never a popup.
-                runCatching {
-                    startActivity(
-                        Intent(
-                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            Uri.parse("package:$packageName"),
-                        )
-                    )
-                }.onFailure { output?.text = "Overlay settings unavailable on this device." }
-            }
+            setOnClickListener { showOverlayGuidance() }
         })
         output?.let { root.addView(it) }
         // Whole screen scrolls: every control stays reachable on small
@@ -144,6 +136,41 @@ class MainActivity : Activity() {
         })
         runCatching { ReminderScheduler.rescheduleAll(this) }
         runCatching { refresh() }
+    }
+
+
+    /**
+     * Never send the user straight to the overlay toggle: sideloaded
+     * builds get "Access denied" there until restricted settings are
+     * allowed from App info. Explain first, then offer both screens.
+     * Overlay stays optional; bubble/notification fallback works.
+     */
+    private fun showOverlayGuidance() {
+        if (Settings.canDrawOverlays(this)) {
+            output?.text = "Avatar over other apps: already allowed."
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle(OverlayPermissionGuidance.TITLE)
+            .setMessage(OverlayPermissionGuidance.body())
+            .setPositiveButton("Open app info") { _, _ ->
+                runCatching {
+                    startActivity(Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:$packageName"),
+                    ))
+                }.onFailure { output?.text = "App info unavailable on this device." }
+            }
+            .setNeutralButton("Open overlay settings") { _, _ ->
+                runCatching {
+                    startActivity(Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName"),
+                    ))
+                }.onFailure { output?.text = "Overlay settings unavailable on this device." }
+            }
+            .setNegativeButton("Not now", null)
+            .show()
     }
 
     /** Minimal first-run setup: mic, optional model, done. Overlay optional. */
@@ -170,14 +197,7 @@ class MainActivity : Activity() {
             id = R.id.aegis_overlay_permission
             contentDescription = "Allow avatar over other apps"
             text = "2. Avatar over other apps (optional, not needed)"
-            setOnClickListener {
-                runCatching {
-                    startActivity(Intent(
-                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:$packageName"),
-                    ))
-                }.onFailure { output?.text = "Overlay settings unavailable on this device." }
-            }
+            setOnClickListener { showOverlayGuidance() }
         })
         addOfflineModelControls(root)
         root.addView(Button(this).apply {

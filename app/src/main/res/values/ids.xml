@@ -27,4 +27,5 @@
     <item name="aegis_offline_model" type="id" />
     <item name="aegis_setup_start" type="id" />
     <item name="aegis_open_settings" type="id" />
+    <item name="aegis_overlay_close" type="id" />
 </resources>

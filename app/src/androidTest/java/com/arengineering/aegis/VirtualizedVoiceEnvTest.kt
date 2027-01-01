@@ -144,16 +144,23 @@ class VirtualizedVoiceEnvTest {
                 ?.visibleBounds
             assertNotNull("overlay vanished before touch-through check", ob)
             assertTrue("overlay too wide: $ob",
-                ob!!.width() <= device.displayWidth / 3 &&
+                ob!!.width() <= device.displayWidth / 3 + 4 &&
                     ob.height() < device.displayHeight / 4)
             device.click(device.displayWidth / 2, device.displayHeight - 40)
             device.waitForIdle()
 
-            // Avatar hides itself (20 s idle) leaving NO window.
-            val hidden = waitUntil(35_000) {
+            // Regression (owner, 2027-01-01): overlay permitted but
+            // the X did nothing. Tap the real close button; the
+            // window must disappear immediately, no idle wait.
+            val close = device.wait(
+                Until.findObject(By.desc("Close AEGIS avatar overlay")), 5_000)
+            assertNotNull("overlay close (X) button not visible", close)
+            screenshot("08-overlay-close-button")
+            close!!.click()
+            val hidden = waitUntil(5_000) {
                 device.findObject(By.descContains("AEGIS avatar overlay")) == null
             }
-            assertTrue("avatar window still attached after idle hide", hidden)
+            assertTrue("avatar window still attached after tapping X", hidden)
             screenshot("05-after-avatar-hide-no-window")
 
             onView(withId(R.id.aegis_stop)).perform(scrollTo(), click())

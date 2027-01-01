@@ -45,13 +45,20 @@ GRADLE=gradle
 command -v "$GRADLE" >/dev/null || [ -x "$GRADLE" ] || fail "gradle/gradlew not found"
 # Phase 1 fresh-install no-mic test first (revoking kills process),
 # then every remaining instrumented scenario in one invocation.
-# Direct instrumentation: connectedDebugAndroidTest uninstalls the app and deletes screenshot evidence.
 "$GRADLE" assembleDebug assembleDebugAndroidTest --build-cache --parallel --stacktrace
-adb install -r -t app/build/outputs/apk/debug/app-debug.apk
-adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-run_instrument() { log="$1"; shift; adb shell am instrument -w "$@" com.arengineering.aegis.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tee "$log"; grep -q '^OK (' "$log"; }
-run_instrument e2e-artifacts/connected-phase1.log -e class com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
-run_instrument e2e-artifacts/connected-phase2.log -e notClass com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+run_phase() {
+  local log="$1"; shift
+  adb shell am instrument -w "$@" \
+    com.arengineering.aegis.test/androidx.test.runner.AndroidJUnitRunner \
+    2>&1 | tee "$log"
+  grep -q '^OK' "$log" || fail "instrumentation failed: $log"
+}
+run_phase e2e-artifacts/connected-phase1.log \
+  -e class com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
+run_phase e2e-artifacts/connected-phase2.log \
+  -e notClass com.arengineering.aegis.VoiceWithoutMicPermissionEspressoTest
 mkdir -p e2e-artifacts/screenshots
 adb pull /sdcard/Android/data/com.arengineering.aegis/files/aegis-screenshots/. \
   e2e-artifacts/screenshots/ || true

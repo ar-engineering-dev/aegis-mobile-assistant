@@ -1,6 +1,7 @@
 package com.arengineering.aegis.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Regression: final UX must not show the options screen after setup. */
@@ -35,6 +36,16 @@ class FinalUxTest {
             AvatarSurfacePolicy.decide(overlayGranted = true, bubblesAllowed = false))
         assertEquals(false, AvatarSurfacePolicy.shouldPost(AvatarMode.HIDDEN))
         assertEquals(true, AvatarSurfacePolicy.shouldPost(AvatarMode.LISTENING))
+    }
+
+    // Regression (owner, 2027-01-01): sideload overlay screen shows
+    // "Access denied"; guidance must name the restricted-settings
+    // unlock and state the permission is optional.
+    @Test fun overlayGuidanceExplainsRestrictedSettings() {
+        val body = OverlayPermissionGuidance.body()
+        assertTrue(body.contains("Allow restricted settings"))
+        assertTrue(body.contains("works without this"))
+        assertTrue(body.contains("Allow display over other apps"))
     }
 
     @Test fun avatarGestures() {

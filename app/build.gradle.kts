@@ -19,7 +19,7 @@ plugins {
 // outside the repo. See README "Updating" and docs/google-play.md.
 val aegisVersionCode: Int =
     (System.getenv("AEGIS_VERSION_CODE") ?: System.getenv("GITHUB_RUN_NUMBER"))
-        ?.toIntOrNull()?.takeIf { it > 100 } ?: 100
+        ?.toIntOrNull()?.takeIf { it > 102 } ?: 102
 
 android {
     namespace = "com.arengineering.aegis"
@@ -29,7 +29,7 @@ android {
         minSdk = 29
         targetSdk = 35
         versionCode = aegisVersionCode
-        versionName = "0.2.0"
+        versionName = "0.2.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Vosk ships native libs per ABI; Pixel (arm64) + CI emulator
         // (x86_64) only, so the APK does not carry dead ABIs.

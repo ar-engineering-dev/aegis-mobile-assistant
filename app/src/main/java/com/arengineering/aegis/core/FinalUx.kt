@@ -39,6 +39,26 @@ object AvatarGesture {
     }
 }
 
+/**
+ * Sideloaded builds: Android blocks "Display over other apps" with
+ * "Access denied" until the user allows restricted settings for the
+ * app. There is no API to grant it or to open that menu directly, so
+ * the UI must explain the exact taps instead of sending the user
+ * straight to the denied screen (owner report, 2027-01-01).
+ */
+object OverlayPermissionGuidance {
+    const val TITLE = "Avatar over other apps (optional)"
+    val STEPS: List<String> = listOf(
+        "AEGIS works without this: the avatar falls back to a bubble / notification.",
+        "If Android says \"Access denied\", it is the sideload restricted-settings block, not a bug.",
+        "1. Tap \"Open app info\" below.",
+        "2. Tap the ⋮ menu (top right) > \"Allow restricted settings\" and confirm with PIN/fingerprint.",
+        "3. Come back here and tap \"Open overlay settings\".",
+        "4. Turn on \"Allow display over other apps\" for AEGIS.",
+    )
+    fun body(): String = STEPS.joinToString("\n")
+}
+
 /** Where the floating avatar is shown; overlay never required. */
 object AvatarSurfacePolicy {
     enum class Surface { OVERLAY, BUBBLE, NOTIFICATION }

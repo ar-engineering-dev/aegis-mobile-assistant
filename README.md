@@ -135,7 +135,11 @@ optional offline model). The avatar-over-apps (overlay) permission
 is **optional and never required**: without it the floating avatar
 is an Android Bubble where supported, otherwise the AEGIS
 notification opens the avatar — no restricted-settings dance.
-Overlay is used only if you already granted it. After setup there is
+Overlay is used only if you already granted it. If you do want it on
+a sideloaded build and Android says "Access denied": Settings > Apps
+> AEGIS > ⋮ > "Allow restricted settings" (confirm), then back in
+AEGIS tap the overlay button > "Open overlay settings" and allow
+"Display over other apps". The in-app button explains this first. After setup there is
 no options screen: launching AEGIS starts burst-loop and closes; the
 floating avatar appears when you say "Aegis, ..." (or a clear command),
 drag/snap it anywhere, tap to invoke, **long-press it for settings**,

@@ -1,14 +1,20 @@
 package com.arengineering.aegis.android
 
 import android.content.Context
+import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
 import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.TextView
+import com.arengineering.aegis.R
 import com.arengineering.aegis.core.AvatarController
 import com.arengineering.aegis.core.AvatarMode
 import com.arengineering.aegis.core.AvatarGesture
@@ -47,6 +53,7 @@ class AvatarOverlay(context: Context) {
     val controller = AvatarController()
 
     private var view: AegisAvatarView? = null
+    private var root: FrameLayout? = null
     private var params: WindowManager.LayoutParams? = null
 
     /** Current face position (persisted on drag release). */
@@ -56,7 +63,7 @@ class AvatarOverlay(context: Context) {
     val canDrawOverlays: Boolean
         get() = runCatching { Settings.canDrawOverlays(appContext) }.getOrDefault(false)
 
-    val isShowing: Boolean get() = view != null
+    val isShowing: Boolean get() = root != null
 
     /** Tap = invoke; long-press = open settings (wired by the service). */
     var onTap: (() -> Unit)? = null
@@ -70,7 +77,7 @@ class AvatarOverlay(context: Context) {
                 // Hidden face or revoked permission: never leave a
                 // transparent window trapping touches.
                 removeView()
-            } else if (view != null) {
+            } else if (root != null) {
                 handler.postDelayed(this, TICK_MS)
             }
         }
@@ -92,7 +99,7 @@ class AvatarOverlay(context: Context) {
             ensureView()
             applyMode()
             restartTicker()
-            view != null
+            root != null
         }.getOrDefault(false)
     }
 
@@ -101,7 +108,7 @@ class AvatarOverlay(context: Context) {
             hide(); return
         }
         // Only meaningful while showing; show() handles first appearance.
-        if (view == null) {
+        if (root == null) {
             if (mode != AvatarMode.HIDDEN && mode != AvatarMode.IDLE) show(mode)
             return
         }
@@ -153,7 +160,7 @@ class AvatarOverlay(context: Context) {
     }
 
     private fun ensureView() {
-        if (view != null) return
+        if (root != null) return
         // No permission (or no WindowManager): never add a window.
         if (!canDrawOverlays || windowManager == null) return
         val density = appContext.resources.displayMetrics.density
@@ -169,8 +176,35 @@ class AvatarOverlay(context: Context) {
         position = start
 
         val avatar = AegisAvatarView(appContext).apply {
-            visibility = android.view.View.VISIBLE
+            visibility = View.VISIBLE
             alpha = 1f
+        }
+        // Visible close (X) button: owner regression 2027-01-01 --
+        // overlay was permitted but there was no working way to
+        // dismiss the face. It is a real child view on top of the
+        // avatar, so its touches never reach the drag listener.
+        val closePx = (CLOSE_DP * density).toInt()
+        val close = TextView(appContext).apply {
+            id = R.id.aegis_overlay_close
+            text = "\u2715"
+            contentDescription = "Close AEGIS avatar overlay"
+            setTextColor(Color.WHITE)
+            textSize = 16f
+            gravity = Gravity.CENTER
+            isClickable = true
+            isFocusable = false
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.argb(200, 30, 30, 30))
+            }
+            setOnClickListener { hide() }
+        }
+        val container = FrameLayout(appContext).apply {
+            addView(avatar, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT))
+            addView(close, FrameLayout.LayoutParams(closePx, closePx,
+                Gravity.TOP or Gravity.END))
         }
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -195,10 +229,10 @@ class AvatarOverlay(context: Context) {
             alpha = 1f // visible face, never a transparent trap
         }
         params = layoutParams
-        installDrag(avatar, layoutParams, sizePx, marginPx)
-        runCatching { windowManager?.addView(avatar, layoutParams) }
-            .onSuccess { view = avatar }
-            .onFailure { view = null; params = null }
+        installDrag(avatar, container, layoutParams, sizePx, marginPx)
+        runCatching { windowManager?.addView(container, layoutParams) }
+            .onSuccess { view = avatar; root = container }
+            .onFailure { view = null; root = null; params = null }
     }
 
     /**
@@ -208,6 +242,7 @@ class AvatarOverlay(context: Context) {
      */
     private fun installDrag(
         avatar: AegisAvatarView,
+        container: View,
         layoutParams: WindowManager.LayoutParams,
         sizePx: Int,
         marginPx: Int,
@@ -244,7 +279,7 @@ class AvatarOverlay(context: Context) {
                         position = moved
                         layoutParams.x = moved.x
                         layoutParams.y = moved.y
-                        runCatching { windowManager?.updateViewLayout(v, layoutParams) }
+                        runCatching { windowManager?.updateViewLayout(container, layoutParams) }
                         controller.onInteraction(System.currentTimeMillis())
                     }
                     true
@@ -257,7 +292,7 @@ class AvatarOverlay(context: Context) {
                         position = snapped
                         layoutParams.x = snapped.x
                         layoutParams.y = snapped.y
-                        runCatching { windowManager?.updateViewLayout(v, layoutParams) }
+                        runCatching { windowManager?.updateViewLayout(container, layoutParams) }
                         runCatching { settings.saveAvatarPosition(snapped) }
                         controller.onInteraction(System.currentTimeMillis())
                     } else {
@@ -277,15 +312,16 @@ class AvatarOverlay(context: Context) {
 
     private fun removeView() {
         handler.removeCallbacks(ticker)
-        view?.let { v ->
-            v.visibility = android.view.View.GONE
-            v.setOnTouchListener(null)
+        view?.setOnTouchListener(null)
+        root?.let { v ->
+            v.visibility = View.GONE
             // Immediate removal: a lingering hidden window must not
             // keep intercepting touches while detach animates.
             runCatching { windowManager?.removeViewImmediate(v) }
                 .recoverCatching { windowManager?.removeView(v) }
         }
         view = null
+        root = null
         params = null
     }
 
@@ -296,6 +332,7 @@ class AvatarOverlay(context: Context) {
 
     companion object {
         private const val MARGIN_DP = 16
+        private const val CLOSE_DP = 36
         private const val DRAG_THRESHOLD_DP = 12f
         private const val TICK_MS = 500L
     }

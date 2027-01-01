@@ -5,7 +5,9 @@ import android.content.Intent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.scrollTo
+import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -99,6 +101,30 @@ class HumanE2eEmulatorTest {
             shots.listFiles { f -> f.name == "06-human-e2e-settings-avatar.png" }
                 ?.isNotEmpty() == true,
         )
+    }
+
+
+    // Regression (owner, 2027-01-01): tapping the overlay button on a
+    // sideloaded build landed on Android "Access denied". It must show
+    // restricted-settings guidance in-app first, and stay optional.
+    @Test fun overlayButtonShowsRestrictedSettingsGuidance() {
+        val intent = Intent(context, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_SETTINGS, true)
+        ActivityScenario.launch<MainActivity>(intent).use {
+            onView(withId(R.id.aegis_overlay_permission)).perform(scrollTo(), click())
+            device.waitForIdle()
+            if (android.provider.Settings.canDrawOverlays(context)) {
+                onView(withId(R.id.aegis_output)).perform(scrollTo())
+                    .check(androidx.test.espresso.assertion.ViewAssertions.matches(
+                        withText(org.hamcrest.Matchers.containsString("already allowed"))))
+            } else {
+                onView(withText(org.hamcrest.Matchers.containsString(
+                    "Allow restricted settings"))).check(
+                    androidx.test.espresso.assertion.ViewAssertions.matches(isDisplayed()))
+                screenshot("07-overlay-restricted-settings-guidance")
+                onView(withText("Not now")).perform(click())
+            }
+        }
     }
 
     private fun screenshot(name: String) {
